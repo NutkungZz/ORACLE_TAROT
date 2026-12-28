@@ -8,6 +8,12 @@
 
 ```
 ORACLE_TAROT/
+├── index.html              # Three screens: question, card selection, results
+├── styles.css
+├── tarot-data.js           # tarotCards, celticCrossPositions
+├── reading.js              # Shuffle, spread analysis, reading text (no DOM)
+├── app.js                  # DOM and screen flow
+├── tests/reading.test.js   # Run with: node --test
 ├── README.md
 └── CLAUDE.MD
 ```
