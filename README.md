@@ -8,6 +8,7 @@ A Celtic Cross Tarot reading web application. Select 10 cards and receive a form
 - **Celtic Cross Spread**: Traditional 10-card layout
 - **Your Question**: Ask a specific question, which goes into the exported reading
 - **Fair Shuffle**: Unbiased Fisher-Yates shuffle using the browser's cryptographic random source; order and orientation are both fixed before you pick
+- **Optional Reversals**: Switch reversed cards on or off before shuffling
 - **Ribbon Spread**: All 78 cards on one screen, overlapping; pulled cards stand out of the row (the ribbon wraps to 2 or 3 rows on narrow screens)
 - **Guided Picking**: Each pick names the position it is for, with undo and reshuffle; the results show which card in the spread each one was
 - **Spread Analysis**: Counts suits, Major Arcana and reversals, and flags only patterns that are unusual for a random draw

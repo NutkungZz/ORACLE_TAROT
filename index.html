@@ -27,6 +27,13 @@
                         <textarea id="question-input" rows="3" maxlength="500" placeholder="What should I weigh before changing jobs in the next three months?" aria-describedby="question-hint"></textarea>
                         <p id="question-hint" class="hint">One topic, a time frame, and "what" or "how" rather than yes or no gives the clearest reading. Leave blank for a general reading.</p>
                     </div>
+                    <label class="switch">
+                        <input id="reversals-input" type="checkbox" role="switch" checked aria-describedby="reversals-hint">
+                        <span>
+                            Use reversed cards
+                            <small id="reversals-hint" class="hint">Upside-down cards add blocked, delayed or inward meanings. Turn off to read every card upright.</small>
+                        </span>
+                    </label>
                     <button id="start-btn" class="primary-btn">Shuffle the Cards</button>
                     <ol class="steps">
                         <li>Hold your question in mind and shuffle as often as you like</li>
@@ -56,7 +63,7 @@
                         <button id="undo-btn" class="secondary-btn" disabled>Undo Last Card</button>
                         <button id="continue-btn" class="primary-btn" disabled>View Your Reading</button>
                     </div>
-                    <p class="hint">The order of the deck and which cards are reversed were settled when it was shuffled. The card you pull is the card you get.</p>
+                    <p class="hint">The deck, including any reversed cards, was settled when it was shuffled. The card you pull is the card you get.</p>
                 </div>
             </div>
 

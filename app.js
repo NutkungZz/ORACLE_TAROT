@@ -2,6 +2,7 @@
 let shuffledDeck = [];
 let selectedIndices = []; // deck indices, in the order they were picked
 let question = '';
+let useReversals = true;
 
 // DOM Elements
 const introScreen = document.getElementById('intro-screen');
@@ -15,6 +16,7 @@ const slots = document.getElementById('slots');
 const nextPosition = document.getElementById('next-position');
 const nextDescription = document.getElementById('next-description');
 const questionInput = document.getElementById('question-input');
+const reversalsInput = document.getElementById('reversals-input');
 const questionEcho = document.getElementById('question-echo');
 const shuffleBtn = document.getElementById('shuffle-btn');
 const undoBtn = document.getElementById('undo-btn');
@@ -36,7 +38,7 @@ function selectedCards() {
 
 // Shuffle the whole deck and clear any picks
 function initializeDeck() {
-    shuffledDeck = shuffleDeck(tarotCards);
+    shuffledDeck = shuffleDeck(tarotCards, useReversals);
     selectedIndices = [];
     renderCardDeck();
     updateSelection();
@@ -138,18 +140,22 @@ function displayResults() {
         const { card, orientation } = item;
         const position = celticCrossPositions[index];
         const orientationClass = orientation === 'reversed' ? 'reversed' : '';
+        // Without reversals every card is upright, so the label says nothing
+        const orientationLabel = useReversals
+            ? `<span class="orientation ${orientationClass}">${orientation}</span>`
+            : '';
 
         document.querySelector(`.card-pos-${position.position}`).innerHTML = `
             <span class="position-number">${position.position}</span>
             <div class="card-image-container">
-                <img src="${card.image}" alt="${card.name}, ${orientation}" class="card-image ${orientationClass}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <img src="${card.image}" alt="${card.name}${orientationClass && ', reversed'}" class="card-image ${orientationClass}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                 <div class="card-image-fallback" style="display: none;">
                     <div class="card-name">${card.name}</div>
                 </div>
             </div>
             <div class="card-info">
                 <div class="card-name-small">${card.name}</div>
-                <div class="orientation ${orientationClass}">${orientation.toUpperCase()}</div>
+                ${orientationLabel}
                 <div class="position-name">${position.name}</div>
             </div>
         `;
@@ -157,7 +163,7 @@ function displayResults() {
         const row = document.createElement('li');
         row.innerHTML = `
             <div class="list-position">${position.name}</div>
-            <div class="list-card">${card.name} <span class="orientation ${orientationClass}">${orientation}</span></div>
+            <div class="list-card">${card.name} ${orientationLabel}</div>
             <div class="list-meaning">${cardMeaning(item)}</div>
             <div class="list-source">You pulled card ${selectedIndices[index] + 1} of ${shuffledDeck.length} in the spread</div>
         `;
@@ -165,7 +171,7 @@ function displayResults() {
     });
 
     questionEcho.textContent = question;
-    readingText.value = generateReadingText(items, question, new Date().toLocaleDateString('en-CA'));
+    readingText.value = generateReadingText(items, question, new Date().toLocaleDateString('en-CA'), useReversals);
 
     showScreen(resultsScreen);
 }
@@ -195,6 +201,7 @@ async function copyToClipboard() {
 // Event Listeners
 startBtn.addEventListener('click', () => {
     question = questionInput.value.trim();
+    useReversals = reversalsInput.checked;
     initializeDeck();
     showScreen(selectionScreen);
 });

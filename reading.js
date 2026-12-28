@@ -45,10 +45,10 @@ function shuffleArray(array) {
 
 // Order and orientation are both fixed here, as in a physical deck, so the
 // card the user picks is fully determined by where it lies in the spread.
-function shuffleDeck(cards) {
+function shuffleDeck(cards, useReversals = true) {
     return shuffleArray(cards).map(card => ({
         card,
-        orientation: randomInt(2) === 0 ? 'upright' : 'reversed'
+        orientation: useReversals && randomInt(2) === 1 ? 'reversed' : 'upright'
     }));
 }
 
@@ -69,7 +69,7 @@ function countBy(values) {
 // Describe the spread as a whole. Only patterns that turn up in roughly one
 // reading in ten or fewer are called notable; commoner ones (a missing suit,
 // a pair of the same number) are what chance normally produces.
-function analyzeSpread(items) {
+function analyzeSpread(items, useReversals = true) {
     const cards = items.map(item => item.card);
     const suits = countBy(cards.map(card => card.suit));
     const ranks = countBy(cards.map(cardRank).filter(Boolean));
@@ -100,7 +100,7 @@ function analyzeSpread(items) {
     if (reversed >= 8) {
         notable.push(`${reversed} reversed: energy that is blocked, delayed or turned inward`);
     }
-    if (reversed <= 2) {
+    if (useReversals && reversed <= 2) {
         notable.push(`Only ${reversed} reversed: energy is flowing openly`);
     }
 
@@ -108,9 +108,9 @@ function analyzeSpread(items) {
 }
 
 // Generate reading text for Claude
-function generateReadingText(items, question, date) {
+function generateReadingText(items, question, date, useReversals = true) {
     const divider = '='.repeat(51) + '\n';
-    const analysis = analyzeSpread(items);
+    const analysis = analyzeSpread(items, useReversals);
     const cardAt = position => {
         const item = items[position - 1];
         return item.card.name + (item.orientation === 'reversed' ? ' (reversed)' : '');
@@ -124,7 +124,7 @@ function generateReadingText(items, question, date) {
         const position = celticCrossPositions[index];
         text += `Position ${position.position}: ${position.name}\n`;
         text += `Card: ${item.card.name} (${item.card.suit})\n`;
-        text += `Orientation: ${item.orientation.toUpperCase()}\n`;
+        if (useReversals) text += `Orientation: ${item.orientation.toUpperCase()}\n`;
         text += `Keywords: ${cardMeaning(item)}\n`;
         text += `Context: ${position.description}\n`;
         text += '-'.repeat(50) + '\n\n';
@@ -141,7 +141,9 @@ function generateReadingText(items, question, date) {
     Object.keys(SUIT_ELEMENTS).forEach(suit => {
         text += `- ${suit}: ${analysis.suits[suit] || 0} (average is about 2)\n`;
     });
-    text += `- Reversed: ${analysis.reversed} of ${SPREAD_SIZE} (average is 5)\n`;
+    text += useReversals
+        ? `- Reversed: ${analysis.reversed} of ${SPREAD_SIZE} (average is 5)\n`
+        : '- Reversed cards are not used; judge from position and neighbouring cards whether a card helps or hinders\n';
     text += analysis.notable.length
         ? analysis.notable.map(note => `- Notable: ${note}\n`).join('')
         : '- No unusual pattern; rely on the individual cards\n';

@@ -97,3 +97,14 @@ test('a blank question becomes a general reading', () => {
     assert.match(text, /general reading/);
     assert.doesNotMatch(text, /Answer the question directly/);
 });
+
+test('with reversals off, every card is upright and orientation is left out', () => {
+    const deck = shuffleDeck(tarotCards, false);
+    assert.equal(new Set(deck.map(item => item.card.id)).size, 78);
+    assert.ok(deck.every(item => item.orientation === 'upright'));
+    assert.doesNotMatch(analyzeSpread(deck.slice(0, 10), false).notable.join(), /reversed/);
+
+    const text = generateReadingText(deck.slice(0, 10), '', '2026-01-31', false);
+    assert.doesNotMatch(text, /Orientation:|\(reversed\)|Reversed: \d/);
+    assert.match(text, /Reversed cards are not used/);
+});
