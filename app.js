@@ -1,7 +1,8 @@
 // App State
 let shuffledDeck = [];
-let selectedCards = [];
-let selectedIndices = new Set();
+let selectedIndices = []; // deck indices, in the order they were picked
+let question = '';
+let useReversals = true;
 
 // DOM Elements
 const introScreen = document.getElementById('intro-screen');
@@ -11,194 +12,231 @@ const startBtn = document.getElementById('start-btn');
 const continueBtn = document.getElementById('continue-btn');
 const newReadingBtn = document.getElementById('new-reading-btn');
 const cardDeck = document.getElementById('card-deck');
-const selectedCountSpan = document.getElementById('selected-count');
-const cardsRemainingSpan = document.getElementById('cards-remaining');
+const slots = document.getElementById('slots');
+const nextPosition = document.getElementById('next-position');
+const nextDescription = document.getElementById('next-description');
+const questionInput = document.getElementById('question-input');
+const reversalsInput = document.getElementById('reversals-input');
+const questionEcho = document.getElementById('question-echo');
+const shuffleBtn = document.getElementById('shuffle-btn');
+const undoBtn = document.getElementById('undo-btn');
+const readingList = document.getElementById('reading-list');
 const readingText = document.getElementById('reading-text');
 const copyBtn = document.getElementById('copy-btn');
 const copyStatus = document.getElementById('copy-status');
 
 // Utility Functions
-function shuffleArray(array) {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-}
-
 function showScreen(screen) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     screen.classList.add('active');
+    window.scrollTo(0, 0);
 }
 
-function randomOrientation() {
-    return Math.random() < 0.5 ? 'upright' : 'reversed';
+function selectedCards() {
+    return selectedIndices.map(index => shuffledDeck[index]);
 }
 
-// Initialize and shuffle deck
+// Shuffle the whole deck and clear any picks
 function initializeDeck() {
-    shuffledDeck = shuffleArray(tarotCards);
-    selectedCards = [];
-    selectedIndices.clear();
-    selectedCountSpan.textContent = '0';
-    cardsRemainingSpan.textContent = '10';
-    continueBtn.disabled = true;
+    shuffledDeck = shuffleDeck(tarotCards, useReversals);
+    selectedIndices = [];
+    renderCardDeck();
+    updateSelection();
 }
 
-// Render card backs for selection
+// Lay the deck out face down as one overlapping ribbon
 function renderCardDeck() {
     cardDeck.innerHTML = '';
 
-    // Create 78 card backs
-    for (let i = 0; i < shuffledDeck.length; i++) {
-        const cardBack = document.createElement('div');
+    shuffledDeck.forEach((_, i) => {
+        const cardBack = document.createElement('button');
+        cardBack.type = 'button';
         cardBack.className = 'card-back';
-        cardBack.dataset.index = i;
-
-        cardBack.addEventListener('click', () => selectCard(i, cardBack));
-
+        cardBack.style.setProperty('--i', i);
+        // Pointer picks are handled on the deck; detail is 0 for keyboard clicks
+        cardBack.addEventListener('click', event => {
+            if (event.detail === 0) selectCard(i);
+        });
         cardDeck.appendChild(cardBack);
-    }
+    });
+}
+
+// Which card lies under the pointer. Uses the resting layout rather than the
+// event target, because a lifted card moves away from the pointer.
+function cardIndexAt(event) {
+    const box = cardDeck.getBoundingClientRect();
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top;
+    const cards = [...cardDeck.children];
+
+    if (x < 0 || x > box.width || y < 0 || y > box.height) return -1;
+    const rowCard = cards.find(card => y < card.offsetTop + card.offsetHeight) || cards.at(-1);
+    return cards.findLastIndex(card => card.offsetTop === rowCard.offsetTop
+        && x >= card.offsetLeft && x <= card.offsetLeft + card.offsetWidth);
+}
+
+function liftCard(index) {
+    const lifted = cardDeck.querySelector('.lift');
+    const card = selectedIndices.length < SPREAD_SIZE ? cardDeck.children[index] : undefined;
+    if (lifted === card) return;
+    if (lifted) lifted.classList.remove('lift');
+    if (card) card.classList.add('lift');
 }
 
 // Handle card selection
-function selectCard(index, element) {
-    if (selectedIndices.has(index) || selectedCards.length >= 10) {
+function selectCard(index) {
+    if (selectedIndices.includes(index) || selectedIndices.length >= SPREAD_SIZE) {
         return;
     }
-
-    // Add card to selected list with random orientation
-    const card = shuffledDeck[index];
-    const orientation = randomOrientation();
-
-    selectedCards.push({
-        card: card,
-        orientation: orientation
-    });
-
-    selectedIndices.add(index);
-    element.classList.add('selected');
-
-    // Update UI
-    const count = selectedCards.length;
-    selectedCountSpan.textContent = count;
-    cardsRemainingSpan.textContent = 10 - count;
-
-    // Enable continue button when 10 cards selected
-    if (count === 10) {
-        continueBtn.disabled = false;
-    }
+    selectedIndices.push(index);
+    updateSelection();
 }
 
-// Generate reading text for Claude
-function generateReadingText() {
-    let text = "CELTIC CROSS TAROT READING\n";
-    text += "=" + "=".repeat(50) + "\n\n";
-    text += "Please interpret this Celtic Cross spread:\n\n";
+function undoSelection() {
+    selectedIndices.pop();
+    updateSelection();
+}
 
-    selectedCards.forEach((item, index) => {
-        const position = celticCrossPositions[index];
-        const card = item.card;
-        const orientation = item.orientation;
-        const meaning = orientation === 'upright' ? card.upright : card.reversed;
+// Bring the selection screen in line with selectedIndices
+function updateSelection() {
+    const count = selectedIndices.length;
 
-        text += `Position ${position.position}: ${position.name}\n`;
-        text += `Card: ${card.name} (${card.suit})\n`;
-        text += `Orientation: ${orientation.toUpperCase()}\n`;
-        text += `Keywords: ${meaning}\n`;
-        text += `Context: ${position.description}\n`;
-        text += "-".repeat(50) + "\n\n";
+    [...cardDeck.children].forEach((cardBack, i) => {
+        const order = selectedIndices.indexOf(i) + 1; // 0 = not picked
+        cardBack.classList.toggle('selected', order > 0);
+        cardBack.dataset.order = order || '';
+        cardBack.setAttribute('aria-pressed', String(order > 0));
+        cardBack.setAttribute('aria-label', order
+            ? `Card ${i + 1}, picked for position ${order}`
+            : `Card ${i + 1} of ${shuffledDeck.length}`);
     });
 
-    text += "=" + "=".repeat(50) + "\n";
-    text += "Please provide a comprehensive interpretation of this Celtic Cross reading,\n";
-    text += "considering the positions, card meanings, and their relationships to each other.\n";
-    text += "Focus on the story the cards tell together and practical guidance.\n";
+    slots.innerHTML = celticCrossPositions.map(({ position, name }, i) => {
+        const state = i < count ? 'filled' : i === count ? 'current' : '';
+        return `<li class="${state}"><span>${position}</span>${name}</li>`;
+    }).join('');
 
-    return text;
+    if (count < SPREAD_SIZE) {
+        const position = celticCrossPositions[count];
+        nextPosition.textContent = `Card ${position.position}: ${position.name}`;
+        nextDescription.textContent = position.description;
+    } else {
+        nextPosition.textContent = 'Your 10 cards are drawn';
+        nextDescription.textContent = 'View your reading, or undo the last card';
+    }
+
+    undoBtn.disabled = count === 0;
+    // Reshuffling after the first pick would discard cards already chosen
+    shuffleBtn.disabled = count > 0;
+    continueBtn.disabled = count < SPREAD_SIZE;
 }
 
 // Display results in Celtic Cross layout
 function displayResults() {
-    // Populate visual layout
-    selectedCards.forEach((item, index) => {
-        const position = index + 1;
-        const cardElement = document.querySelector(`.card-pos-${position}`);
+    const items = selectedCards();
+    readingList.innerHTML = '';
 
-        if (cardElement) {
-            const orientation = item.orientation;
-            const orientationClass = orientation === 'reversed' ? 'reversed' : '';
-            const rotationStyle = orientation === 'reversed' ? 'transform: rotate(180deg);' : '';
+    items.forEach((item, index) => {
+        const { card, orientation } = item;
+        const position = celticCrossPositions[index];
+        const orientationClass = orientation === 'reversed' ? 'reversed' : '';
+        // Without reversals every card is upright, so the label says nothing
+        const orientationLabel = useReversals
+            ? `<span class="orientation ${orientationClass}">${orientation}</span>`
+            : '';
 
-            cardElement.innerHTML = `
-                <div class="card-image-container">
-                    <img src="${item.card.image}" alt="${item.card.name}" class="card-image" style="${rotationStyle}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
-                    <div class="card-image-fallback" style="display: none;">
-                        <div class="card-name">${item.card.name}</div>
-                    </div>
+        document.querySelector(`.card-pos-${position.position}`).innerHTML = `
+            <span class="position-number">${position.position}</span>
+            <div class="card-image-container">
+                <img src="${card.image}" alt="${card.name}${orientationClass && ', reversed'}" class="card-image ${orientationClass}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div class="card-image-fallback" style="display: none;">
+                    <div class="card-name">${card.name}</div>
                 </div>
-                <div class="card-info">
-                    <div class="card-name-small">${item.card.name}</div>
-                    <div class="orientation ${orientationClass}">${orientation.toUpperCase()}</div>
-                    <div class="position-name">${celticCrossPositions[index].name}</div>
-                </div>
-            `;
-        }
+            </div>
+            <div class="card-info">
+                <div class="card-name-small">${card.name}</div>
+                ${orientationLabel}
+                <div class="position-name">${position.name}</div>
+            </div>
+        `;
+
+        const row = document.createElement('li');
+        row.innerHTML = `
+            <div class="list-position">${position.name}</div>
+            <div class="list-card">${card.name} ${orientationLabel}</div>
+            <div class="list-meaning">${cardMeaning(item)}</div>
+            <div class="list-source">You pulled card ${selectedIndices[index] + 1} of ${shuffledDeck.length} in the spread</div>
+        `;
+        readingList.appendChild(row);
     });
 
-    // Generate and display text for copying
-    const readingTextContent = generateReadingText();
-    readingText.value = readingTextContent;
+    questionEcho.textContent = question;
+    readingText.value = generateReadingText(items, question, new Date().toLocaleDateString('en-CA'), useReversals);
 
     showScreen(resultsScreen);
 }
 
 // Copy to clipboard
-function copyToClipboard() {
+async function copyToClipboard() {
     readingText.select();
-    readingText.setSelectionRange(0, 99999); // For mobile devices
+    readingText.setSelectionRange(0, readingText.value.length); // For mobile devices
 
-    navigator.clipboard.writeText(readingText.value)
-        .then(() => {
-            copyStatus.textContent = '✓ Copied to clipboard! Paste this to Claude for your interpretation.';
-            setTimeout(() => {
-                copyStatus.textContent = '';
-            }, 3000);
-        })
-        .catch(err => {
-            // Fallback for older browsers
-            try {
-                document.execCommand('copy');
-                copyStatus.textContent = '✓ Copied to clipboard! Paste this to Claude for your interpretation.';
-                setTimeout(() => {
-                    copyStatus.textContent = '';
-                }, 3000);
-            } catch (e) {
-                copyStatus.textContent = '✗ Failed to copy. Please select and copy manually.';
-            }
-        });
-}
+    let copied;
+    try {
+        await navigator.clipboard.writeText(readingText.value);
+        copied = true;
+    } catch (err) {
+        // navigator.clipboard is missing or blocked on plain http and older browsers
+        copied = document.execCommand('copy');
+    }
 
-// Reset for new reading
-function startNewReading() {
-    initializeDeck();
-    renderCardDeck();
-    showScreen(selectionScreen);
+    copyStatus.textContent = copied
+        ? '✓ Copied to clipboard! Paste this to Claude for your interpretation.'
+        : '✗ Failed to copy. Please select and copy manually.';
+    if (copied) {
+        setTimeout(() => { copyStatus.textContent = ''; }, 3000);
+    }
 }
 
 // Event Listeners
 startBtn.addEventListener('click', () => {
+    question = questionInput.value.trim();
+    useReversals = reversalsInput.checked;
     initializeDeck();
-    renderCardDeck();
     showScreen(selectionScreen);
 });
+
+shuffleBtn.addEventListener('click', initializeDeck);
+
+// Slide along the ribbon to lift cards, release to pull the lifted one
+let pointerIsDown = false;
+cardDeck.addEventListener('pointerdown', event => {
+    pointerIsDown = event.button === 0;
+    liftCard(cardIndexAt(event));
+});
+cardDeck.addEventListener('pointermove', event => liftCard(cardIndexAt(event)));
+cardDeck.addEventListener('pointerup', event => {
+    const index = cardIndexAt(event);
+    if (pointerIsDown && index >= 0) selectCard(index);
+    pointerIsDown = false;
+    liftCard(-1);
+});
+['pointerleave', 'pointercancel'].forEach(type => cardDeck.addEventListener(type, () => {
+    pointerIsDown = false;
+    liftCard(-1);
+}));
+
+undoBtn.addEventListener('click', undoSelection);
 
 continueBtn.addEventListener('click', displayResults);
 
 copyBtn.addEventListener('click', copyToClipboard);
 
-newReadingBtn.addEventListener('click', startNewReading);
+// Back to the first screen, so each reading starts from its own question
+newReadingBtn.addEventListener('click', () => {
+    questionInput.value = '';
+    showScreen(introScreen);
+});
 
 // Initialize app
 console.log('Oracle Tarot initialized with', tarotCards.length, 'cards');
